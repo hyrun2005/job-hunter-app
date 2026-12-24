@@ -51,6 +51,17 @@
   footer button { flex: 1; padding: 13px; box-shadow: 0 4px 16px #0003; }
   footer button#search { background: var(--card); }
   [hidden] { display: none !important; }
+  textarea { width: 100%; padding: 11px 14px; margin: 10px 0; font: inherit; color: inherit; border: 0; border-radius: 12px; background: var(--soft); resize: vertical; }
+  input[type=file] { width: 100%; font: inherit; }
+  .more { margin-top: 18px; }
+  .stats { white-space: pre-line; }
+  h1 { background: linear-gradient(90deg, var(--accent), #9b5cf6); -webkit-background-clip: text; background-clip: text; color: transparent; width: fit-content; }
+  section, article, .box { box-shadow: 0 1px 2px #0000000d, 0 6px 18px #0000000a; }
+  button.primary { background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 60%, #9b5cf6)); }
+  @media (prefers-reduced-motion: no-preference) {
+    article { animation: up .25s ease-out both; }
+    @keyframes up { from { opacity: 0; transform: translateY(8px); } }
+  }
 </style>
 </head>
 <body>
@@ -61,7 +72,7 @@
 "use strict";
 const tg = window.Telegram?.WebApp;
 const TABS = [["Jobs", "💼"], ["Applied", "✅"], ["Settings", "⚙️"]];
-const SECTIONS = ["Filters", "Places", "Companies", "Alerts"];
+const SECTIONS = ["Filters", "Places", "Companies", "CV", "Alerts"];
 let S, before, tab = "Jobs", section = "Filters", mode = "all", query = "";
 let newCompanies = [], unapply = new Set(), apply = new Set(), push = false;
 
@@ -185,6 +196,10 @@ function jobsView() {
     el("p", { textContent: S.at ? `${count} jobs · searched ${ago(S.at)}` : "Not searched yet" }),
     input, filters, list,
     el("button", { type: "button", textContent: "🔄 Search again", onclick: () => send(true) }),
+    el("section", { className: "more" }, el("h2", { textContent: "Check these yourself" }),
+      el("p", { textContent: "Their sites cannot be read automatically." }),
+      el("div", { className: "chips" }, ...Object.entries(S.links).map(([name, url]) =>
+        el("button", { type: "button", textContent: name + " ↗", onclick: () => open(url) })))),
   ];
 }
 
@@ -203,7 +218,8 @@ function appliedView() {
   };
   redraw();
   const more = S.total > S.applied.length ? `, the latest ${S.applied.length} shown` : "";
-  return [el("h1", { textContent: "Applied" }), el("p", { textContent: `${S.total} saved${more}` }), box];
+  return [el("h1", { textContent: "Applied" }), el("p", { textContent: `${S.total} saved${more}` }),
+    el("section", { className: "stats", textContent: S.stats }), box];
 }
 
 function toggle(key, text) {
@@ -217,7 +233,6 @@ const views = {
     listPicker("roles", "Roles", "A title must contain one of these.", S.presets.roles),
     listPicker("levels", "Levels", "", S.presets.levels),
     listPicker("exclude", "Hide titles with", "", []),
-    listPicker("skills", "My skills", "Used for the match %. Send your CV in the chat to fill this.", [], { own: false }),
   ],
   Places: () => [
     listPicker("home", "Where I live", "Remote, hybrid and on-site jobs here. Closest cities first.", S.cities, { long: true }),
@@ -230,6 +245,25 @@ const views = {
     name => !S.off.includes(name),
     name => newCompanies.includes(name) ? flipIn(newCompanies, name) : flipIn(S.off, name),
     name => newCompanies.push(name))],
+  CV: () => {
+    const status = el("p", { textContent: note });
+    const file = el("input", { type: "file", accept: ".pdf,.txt" });
+    file.onchange = async () => {
+      if (!file.files[0]) return;
+      status.textContent = "Reading...";
+      try { learn(await textOf(file.files[0])); }
+      catch { note = "I could not read that file. Paste the text instead."; draw(); }
+    };
+    const area = el("textarea", { rows: 6, placeholder: "...or paste the text of your CV here" });
+    return [
+      el("section", {}, el("h2", { textContent: "Your CV" }),
+        el("p", { textContent: "Read on this device. Only the skill words are saved, never the file." }),
+        file, area,
+        el("button", { type: "button", className: "primary", textContent: "Find my skills", onclick: () => learn(area.value) }),
+        status),
+      listPicker("skills", "My skills", "Used for the match %. Tap one to remove it.", Object.keys(S.skillWords)),
+    ];
+  },
   Alerts: () => {
     const sort = el("select", { onchange: () => S.sort = sort.value },
       ...["location", "match", "company", "title"].map(v => el("option", { value: v, textContent: "Sort jobs by " + v })));
@@ -246,6 +280,30 @@ const views = {
     ];
   },
 };
+
+const PDF = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/";
+let note = "";
+
+async function textOf(file) {
+  if (file.size > 5e6) throw new Error("too big");
+  if (!file.name.toLowerCase().endsWith(".pdf")) return file.text();
+  const pdfjs = await import(PDF + "pdf.min.mjs");  // loaded only when you pick a PDF
+  pdfjs.GlobalWorkerOptions.workerSrc = PDF + "pdf.worker.min.mjs";
+  const doc = await pdfjs.getDocument({ data: await file.arrayBuffer(), isEvalSupported: false }).promise;
+  let text = "";
+  for (let n = 1; n <= doc.numPages; n++)
+    text += (await (await doc.getPage(n)).getTextContent()).items.map(i => i.str).join(" ") + " ";
+  return text;
+}
+
+// the same rule as match.py: a word counts only when no letter touches it
+function learn(text) {
+  const found = Object.entries(S.skillWords).filter(([, words]) => words.some(w =>
+    new RegExp(`(^|[^a-z])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![a-z])`, "i").test(text))).map(([name]) => name);
+  if (found.length) S.lists.skills = found;
+  note = found.length ? `Found ${found.length} skills. Press Save to keep them.` : "I found no known skills in that text.";
+  draw();
+}
 
 function settingsView() {
   return [el("h1", { textContent: "Settings" }), el("p", { textContent: "Change what you like, then press Save." }),
@@ -305,7 +363,7 @@ read().catch(() => null).then(state => {
     document.querySelector("nav").remove();
     return;
   }
-  S = { jobs: [], found: 0, at: 0, alerts: true, sound: true, ...state };
+  S = { jobs: [], found: 0, at: 0, alerts: true, sound: true, links: {}, skillWords: {}, stats: "", ...state };
   before = structuredClone(S);
   document.getElementById("save").onclick = () => send(false);
   document.getElementById("search").onclick = () => send(true);
