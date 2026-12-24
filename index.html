@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Job alerts</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root { --bg: var(--tg-theme-bg-color, #fff); --fg: var(--tg-theme-text-color, #111);
+    --soft: var(--tg-theme-secondary-bg-color, #f0f1f3); --hint: var(--tg-theme-hint-color, #777);
+    --accent: var(--tg-theme-button-color, #2481cc); --on: var(--tg-theme-button-text-color, #fff);
+    --link: var(--tg-theme-link-color, #2481cc); }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 0 12px 90px; background: var(--bg); color: var(--fg); font: 15px/1.4 system-ui, sans-serif; }
+  nav { position: sticky; top: 0; display: flex; gap: 4px; padding: 10px 0; background: var(--bg); }
+  nav button { flex: 1; padding: 8px 2px; }
+  button, input, select { font: inherit; color: inherit; border: 0; border-radius: 10px; background: var(--soft); }
+  button { padding: 8px 12px; cursor: pointer; }
+  button[aria-pressed="true"] { background: var(--accent); color: var(--on); }
+  input[type=search], select { width: 100%; padding: 10px; margin-bottom: 8px; }
+  h2 { font-size: 15px; margin: 18px 0 2px; }
+  p { margin: 0 0 8px; color: var(--hint); font-size: 13px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  article { display: flex; gap: 10px; align-items: start; padding: 10px; margin-bottom: 8px; border-radius: 10px; background: var(--soft); }
+  article div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  article a { color: var(--link); }
+  article button { background: var(--bg); }
+  article.gone div { text-decoration: line-through; opacity: .5; }
+  label { display: flex; gap: 8px; align-items: center; margin: 14px 0; }
+  footer { position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 8px; padding: 10px 12px; background: var(--bg); }
+  footer button { flex: 1; padding: 12px; }
+  #save { background: var(--accent); color: var(--on); }
+</style>
+</head>
+<body>
+<nav></nav>
+<main></main>
+<footer><button id="search">🔎 Save and search</button><button id="save">Save</button></footer>
+<script>
+"use strict";
+const tg = window.Telegram?.WebApp;
+const TABS = ["Filters", "Places", "Companies", "Applied"];
+let S, before, tab = "Filters", newCompanies = [], unapply = new Set(), push = false;
+
+// the bot puts the current settings in the address, zlib-compressed; it never reaches any server
+async function read() {
+  const data = new URLSearchParams(location.hash.slice(1)).get("s");
+  if (!data) return null;
+  const bytes = Uint8Array.from(atob(data.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate"));
+  return new Response(stream).json();
+}
+
+function el(tag, props = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
+}
+
+const title = w => w === "uk" || w === "usa" || w === "qa" ? w.toUpperCase() : w;
+
+function chip(label, on, tap) {
+  const b = el("button", { type: "button", textContent: label, onclick: tap });
+  b.setAttribute("aria-pressed", on);
+  return b;
+}
+
+/* Chips with a search box. Typing something that is not listed offers to add it. */
+function picker(heading, hint, options, isOn, flip, add, long) {
+  const box = el("div", { className: "chips" });
+  const input = el("input", { type: "search", placeholder: add ? "Search or add your own" : "Search", maxLength: 30 });
+  let all = false;
+  const draw = () => {
+    const q = input.value.trim().toLowerCase();
+    const found = options().filter(o => o.toLowerCase().includes(q));
+    // long lists show the chosen ones and the first 16 until you ask for the rest
+    const shown = long && !all && !q ? found.filter((o, i) => i < 16 || isOn(o)) : found;
+    box.replaceChildren(...shown.map(o => chip(title(o), isOn(o), () => { flip(o); draw(); })));
+    if (shown.length < found.length) box.append(chip(`Show all ${found.length}`, false, () => { all = true; draw(); }));
+    if (add && q && !options().some(o => o.toLowerCase() === q))
+      box.append(chip(`+ Add "${q}"`, false, () => { add(input.value.trim()); input.value = ""; draw(); }));
+  };
+  input.oninput = draw;
+  draw();
+  return el("section", {}, el("h2", { textContent: heading }), el("p", { textContent: hint }),
+    ...(long || add ? [input] : []), box);
+}
+
+function flipIn(list, value) {
+  const i = list.indexOf(value);
+  i < 0 ? list.push(value) : list.splice(i, 1);
+}
+
+function listPicker(key, heading, hint, options, { own = true, long = false } = {}) {
+  const list = S.lists[key];
+  const all = () => [...new Set([...options, ...before.lists[key], ...list])];
+  return picker(heading, hint, all, o => list.includes(o), o => flipIn(list, o),
+    own ? w => { w = w.toLowerCase(); if (!list.includes(w)) list.push(w); } : null, long);
+}
+
+const views = {
+  Filters: () => {
+    const sort = el("select", { onchange: () => S.sort = sort.value },
+      ...["location", "match", "company", "title"].map(v => el("option", { value: v, textContent: "Sort by " + v })));
+    sort.value = S.sort;
+    const box = el("input", { type: "checkbox", checked: push, onchange: () => push = box.checked });
+    return [
+      listPicker("workplace", "Workplace", "Nothing ticked means any.", S.presets.workplace, { own: false }),
+      listPicker("roles", "Roles", "A title must contain one of these.", S.presets.roles),
+      listPicker("levels", "Levels", "", S.presets.levels),
+      listPicker("exclude", "Hide titles with", "", []),
+      listPicker("skills", "My skills", "Used for the match %. Send your CV in the chat to fill this.", [], { own: false }),
+      el("h2", { textContent: "Sort" }), sort,
+      el("label", {}, box, "Also save to GitHub, for the scheduled alerts"),
+    ];
+  },
+  Places: () => [
+    listPicker("home", "Where I live", "Remote, hybrid and on-site jobs here. Closest cities first.", S.cities, { long: true }),
+    listPicker("move", "Would move to", "For hybrid or on-site jobs.", ["europe", ...S.countries, ...S.cities], { long: true }),
+    listPicker("locations", "Remote jobs from", "Elsewhere, only remote jobs are shown.",
+      ["global", "remote", "europe", ...S.countries], { long: true }),
+  ],
+  Companies: () => [picker("Companies", "Blue is on. A new name is checked for a job feed when you save.",
+    () => [...S.companies, ...newCompanies],
+    name => !S.off.includes(name),
+    name => newCompanies.includes(name) ? flipIn(newCompanies, name) : flipIn(S.off, name),
+    name => newCompanies.push(name))],
+  Applied: () => {
+    const head = el("p", { textContent: S.total ? `${S.total} applied, newest first.` +
+      (S.total > S.applied.length ? ` The latest ${S.applied.length} are shown.` : "") : "Nothing marked as applied yet." });
+    return [head, ...S.applied.map(([url, date, text]) => {
+      const link = el("a", { textContent: "Open", href: url.startsWith("https://") ? url : "#", target: "_blank", rel: "noopener" });
+      link.onclick = e => { if (tg?.openLink && url.startsWith("https://")) { e.preventDefault(); tg.openLink(url); } };
+      const row = el("article", { className: unapply.has(url) ? "gone" : "" },
+        el("div", {}, el("strong", { textContent: text }), el("br"), date + " · ", link));
+      row.append(el("button", { type: "button", textContent: unapply.has(url) ? "Undo" : "Remove", onclick: e => {
+        unapply.has(url) ? unapply.delete(url) : unapply.add(url);
+        row.className = unapply.has(url) ? "gone" : "";
+        e.target.textContent = unapply.has(url) ? "Undo" : "Remove";
+      } }));
+      return row;
+    })];
+  },
+};
+
+function draw() {
+  document.querySelector("nav").replaceChildren(...TABS.map(t => chip(t, t === tab, () => { tab = t; draw(); })));
+  document.querySelector("main").replaceChildren(...views[tab]());
+  scrollTo(0, 0);
+}
+
+// only what you changed is sent, so an older copy of the settings cannot overwrite newer ones
+function changes(search) {
+  const out = { add: {}, del: {} };
+  const lists = { ...S.lists, off: S.off }, old = { ...before.lists, off: before.off };
+  for (const key in lists) {
+    const add = lists[key].filter(x => !old[key].includes(x)), del = old[key].filter(x => !lists[key].includes(x));
+    if (add.length) out.add[key] = add;
+    if (del.length) out.del[key] = del;
+  }
+  if (S.sort !== before.sort) out.sort = S.sort;
+  if (newCompanies.length) out.companies = newCompanies;
+  if (unapply.size) out.unapply = [...unapply];
+  if (push) out.push = true;
+  if (search) out.search = true;
+  return out;
+}
+
+function send(search) {
+  const text = JSON.stringify(changes(search));
+  if (new TextEncoder().encode(text).length > 4096)  // Telegram's limit
+    return alert("Too many changes at once. Undo a few and save in two steps.");
+  tg.sendData(text);  // closes the app
+}
+
+read().catch(() => null).then(state => {
+  if (!state) {
+    document.querySelector("main").append(el("p", { textContent: "Open this from the 🧩 Open app button in your bot." }));
+    document.querySelector("footer").remove();
+    return;
+  }
+  S = state;
+  before = structuredClone(state);
+  document.getElementById("save").onclick = () => send(false);
+  document.getElementById("search").onclick = () => send(true);
+  draw();
+});
+tg?.ready();
+tg?.expand();
+</script>
+</body>
+</html>
