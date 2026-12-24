@@ -6,41 +6,64 @@
 <title>Job alerts</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
-  :root { --bg: var(--tg-theme-bg-color, #fff); --fg: var(--tg-theme-text-color, #111);
-    --soft: var(--tg-theme-secondary-bg-color, #f0f1f3); --hint: var(--tg-theme-hint-color, #777);
-    --accent: var(--tg-theme-button-color, #2481cc); --on: var(--tg-theme-button-text-color, #fff);
-    --link: var(--tg-theme-link-color, #2481cc); }
-  * { box-sizing: border-box; }
-  body { margin: 0; padding: 0 12px 90px; background: var(--bg); color: var(--fg); font: 15px/1.4 system-ui, sans-serif; }
-  nav { position: sticky; top: 0; display: flex; gap: 4px; padding: 10px 0; background: var(--bg); }
-  nav button { flex: 1; padding: 8px 2px; }
-  button, input, select { font: inherit; color: inherit; border: 0; border-radius: 10px; background: var(--soft); }
-  button { padding: 8px 12px; cursor: pointer; }
-  button[aria-pressed="true"] { background: var(--accent); color: var(--on); }
-  input[type=search], select { width: 100%; padding: 10px; margin-bottom: 8px; }
-  h2 { font-size: 15px; margin: 18px 0 2px; }
-  p { margin: 0 0 8px; color: var(--hint); font-size: 13px; }
+  :root { --bg: var(--tg-theme-secondary-bg-color, #eef0f4); --card: var(--tg-theme-bg-color, #fff);
+    --fg: var(--tg-theme-text-color, #14161a); --hint: var(--tg-theme-hint-color, #767b85);
+    --accent: var(--tg-theme-button-color, #2f6fed); --on: var(--tg-theme-button-text-color, #fff);
+    --link: var(--tg-theme-link-color, #2f6fed); --soft: color-mix(in srgb, var(--hint) 14%, transparent); }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; padding: 0 12px 150px; background: var(--bg); color: var(--fg); font: 15px/1.4 system-ui, -apple-system, sans-serif; }
+  button, input, select { font: inherit; color: inherit; border: 0; border-radius: 12px; background: var(--soft); }
+  button { padding: 9px 14px; cursor: pointer; font-weight: 500; }
+  button:active { transform: scale(.97); }
+  button[aria-pressed="true"], .primary { background: var(--accent); color: var(--on); }
+  input[type=search], select { width: 100%; padding: 11px 14px; margin-bottom: 10px; }
+  h1 { font-size: 24px; margin: 16px 2px 2px; letter-spacing: -.02em; }
+  h2 { font-size: 15px; margin: 0 0 2px; }
+  p { margin: 0 0 10px; color: var(--hint); font-size: 13px; }
+  h1 + p { margin: 0 2px 12px; }
+  section, article, .box { background: var(--card); border-radius: 16px; padding: 14px; margin-bottom: 10px; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-  article { display: flex; gap: 10px; align-items: start; padding: 10px; margin-bottom: 8px; border-radius: 10px; background: var(--soft); }
-  article div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-  article a { color: var(--link); }
-  article button { background: var(--bg); }
-  article.gone div { text-decoration: line-through; opacity: .5; }
-  label { display: flex; gap: 8px; align-items: center; margin: 14px 0; }
-  footer { position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 8px; padding: 10px 12px; background: var(--bg); }
-  footer button { flex: 1; padding: 12px; }
-  #save { background: var(--accent); color: var(--on); }
+  .chips button { padding: 7px 12px; border-radius: 999px; font-weight: 400; }
+  .chips.filter { margin-bottom: 10px; }
+  .segments { display: flex; gap: 4px; padding: 4px; margin-bottom: 10px; background: var(--card); border-radius: 14px; }
+  .segments button { flex: 1; padding: 8px 2px; background: none; font-size: 13px; }
+  .segments button[aria-pressed="true"] { background: var(--accent); }
+  .head { display: flex; gap: 11px; margin-bottom: 10px; }
+  .logo { flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: #fff; font-weight: 700; }
+  .info { min-width: 0; overflow-wrap: anywhere; }
+  .info strong { display: block; line-height: 1.3; }
+  .info span { color: var(--hint); font-size: 13px; }
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .tags span { font-size: 12px; padding: 3px 9px; border-radius: 999px; background: var(--soft); }
+  .tags .match { background: #1f9d5526; color: #1f9d55; font-weight: 600; }
+  .actions { display: flex; gap: 8px; }
+  .actions button { flex: 1; }
+  article.done { opacity: .55; }
+  .applied article.done { opacity: 1; }
+  .empty { text-align: center; padding: 34px 20px; }
+  label { display: flex; gap: 10px; align-items: center; padding: 8px 0; }
+  label input { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
+  nav { position: fixed; left: 0; right: 0; bottom: 0; display: flex; background: var(--card); padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); }
+  nav button { flex: 1; background: none; color: var(--hint); font-size: 12px; padding: 4px; }
+  nav button b { display: block; font-size: 20px; line-height: 1.3; }
+  nav button[aria-pressed="true"] { background: none; color: var(--accent); }
+  footer { position: fixed; left: 12px; right: 12px; bottom: 68px; display: flex; gap: 8px; }
+  footer button { flex: 1; padding: 13px; box-shadow: 0 4px 16px #0003; }
+  footer button#search { background: var(--card); }
+  [hidden] { display: none !important; }
 </style>
 </head>
 <body>
-<nav></nav>
 <main></main>
-<footer><button id="search">🔎 Save and search</button><button id="save">Save</button></footer>
+<footer hidden><button id="search">Save and search</button><button id="save" class="primary">Save</button></footer>
+<nav></nav>
 <script>
 "use strict";
 const tg = window.Telegram?.WebApp;
-const TABS = ["Filters", "Places", "Companies", "Applied"];
-let S, before, tab = "Filters", newCompanies = [], unapply = new Set(), push = false;
+const TABS = [["Jobs", "💼"], ["Applied", "✅"], ["Settings", "⚙️"]];
+const SECTIONS = ["Filters", "Places", "Companies", "Alerts"];
+let S, before, tab = "Jobs", section = "Filters", mode = "all", query = "";
+let newCompanies = [], unapply = new Set(), apply = new Set(), push = false;
 
 // the bot puts the current settings in the address, zlib-compressed; it never reaches any server
 async function read() {
@@ -98,22 +121,104 @@ function listPicker(key, heading, hint, options, { own = true, long = false } = 
     own ? w => { w = w.toLowerCase(); if (!list.includes(w)) list.push(w); } : null, long);
 }
 
+function open(url) {
+  if (!url.startsWith("https://")) return;
+  tg?.openLink ? tg.openLink(url) : window.open(url, "_blank", "noopener");
+}
+
+function logo(name) {
+  const hue = [...name].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 360, 7);
+  const node = el("div", { className: "logo", textContent: name[0].toUpperCase() });
+  node.style.background = `hsl(${hue} 55% 46%)`;
+  return node;
+}
+
+// marks wait here until you press Save: the app has no server to send them to one by one
+const isApplied = (url, was) => apply.has(url) || (was && !unapply.has(url));
+function mark(url, was) {
+  if (was) unapply.has(url) ? unapply.delete(url) : unapply.add(url);
+  else apply.has(url) ? apply.delete(url) : apply.add(url);
+}
+
+function card(url, company, heading, sub, tags, was, redraw) {
+  const done = isApplied(url, was);
+  return el("article", { className: done ? "done" : "" },
+    el("div", { className: "head" }, logo(company),
+      el("div", { className: "info" }, el("strong", { textContent: heading }), el("span", { textContent: sub }))),
+    el("div", { className: "tags" }, ...tags.filter(Boolean)),
+    el("div", { className: "actions" },
+      el("button", { type: "button", className: "primary", textContent: "Apply ↗", onclick: () => open(url) }),
+      el("button", { type: "button", textContent: done ? "✓ Applied · undo" : "Mark applied",
+        onclick: () => { mark(url, was); redraw(); } })));
+}
+
+const tag = (text, kind = "") => text && el("span", { textContent: text, className: kind });
+
+function ago(at) {
+  const minutes = Math.round((Date.now() / 1000 - at) / 60);
+  return minutes < 60 ? `${Math.max(minutes, 0)} min ago` : minutes < 2880 ? `${Math.round(minutes / 60)} h ago`
+    : `${Math.round(minutes / 1440)} days ago`;
+}
+
+function jobsView() {
+  const list = el("div");
+  const redraw = () => {
+    const q = query.toLowerCase();
+    const found = S.jobs.filter(j => (mode === "all" || j[4] === mode) && `${j[1]} ${j[2]} ${j[3]}`.toLowerCase().includes(q));
+    list.replaceChildren(...found.map(([url, company, heading, place, workplace, match, was]) =>
+      card(url, company, heading, `${company} · ${place || "place not stated"}`,
+        [match != null && tag(match + "% match", "match"), tag(workplace)], was, redraw)));
+    if (!found.length) list.append(el("div", { className: "box empty" },
+      el("h2", { textContent: S.jobs.length ? "Nothing matches" : "No jobs yet" }),
+      el("p", { textContent: S.jobs.length ? "Try another word or filter." : "Search to fill this page. It takes a few minutes." })));
+  };
+  const input = el("input", { type: "search", placeholder: "Search title, company or city", value: query,
+    oninput: () => { query = input.value; redraw(); } });
+  const filters = el("div", { className: "chips filter" });
+  const drawFilters = () => filters.replaceChildren(...["all", "remote", "hybrid", "on-site"].map(m =>
+    chip(m, m === mode, () => { mode = m; drawFilters(); redraw(); })));
+  drawFilters();
+  redraw();
+  const count = S.found > S.jobs.length ? `First ${S.jobs.length} of ${S.found}` : `${S.jobs.length}`;
+  return [
+    el("h1", { textContent: "Jobs for you" }),
+    el("p", { textContent: S.at ? `${count} jobs · searched ${ago(S.at)}` : "Not searched yet" }),
+    input, filters, list,
+    el("button", { type: "button", textContent: "🔄 Search again", onclick: () => send(true) }),
+  ];
+}
+
+function appliedView() {
+  const box = el("div", { className: "applied" });
+  const redraw = () => {
+    const fresh = S.jobs.filter(j => apply.has(j[0])).map(j => [j[0], "not saved yet", `${j[1]}: ${j[2]}`]);
+    const all = [...fresh, ...S.applied];
+    box.replaceChildren(...all.map(([url, date, text]) => {
+      const [company, ...rest] = text.split(": ");
+      const was = !apply.has(url);
+      return card(url, company, rest.join(": ") || company, `${company} · ${date}`, [], was, redraw);
+    }));
+    if (!all.length) box.append(el("div", { className: "box empty" },
+      el("h2", { textContent: "Nothing here yet" }), el("p", { textContent: "Jobs you mark as applied show up here." })));
+  };
+  redraw();
+  const more = S.total > S.applied.length ? `, the latest ${S.applied.length} shown` : "";
+  return [el("h1", { textContent: "Applied" }), el("p", { textContent: `${S.total} saved${more}` }), box];
+}
+
+function toggle(key, text) {
+  const box = el("input", { type: "checkbox", checked: S[key], onchange: () => { S[key] = box.checked; push = true; draw(); } });
+  return el("label", {}, box, text);
+}
+
 const views = {
-  Filters: () => {
-    const sort = el("select", { onchange: () => S.sort = sort.value },
-      ...["location", "match", "company", "title"].map(v => el("option", { value: v, textContent: "Sort by " + v })));
-    sort.value = S.sort;
-    const box = el("input", { type: "checkbox", checked: push, onchange: () => push = box.checked });
-    return [
-      listPicker("workplace", "Workplace", "Nothing ticked means any.", S.presets.workplace, { own: false }),
-      listPicker("roles", "Roles", "A title must contain one of these.", S.presets.roles),
-      listPicker("levels", "Levels", "", S.presets.levels),
-      listPicker("exclude", "Hide titles with", "", []),
-      listPicker("skills", "My skills", "Used for the match %. Send your CV in the chat to fill this.", [], { own: false }),
-      el("h2", { textContent: "Sort" }), sort,
-      el("label", {}, box, "Also save to GitHub, for the scheduled alerts"),
-    ];
-  },
+  Filters: () => [
+    listPicker("workplace", "Workplace", "Nothing ticked means any.", S.presets.workplace, { own: false }),
+    listPicker("roles", "Roles", "A title must contain one of these.", S.presets.roles),
+    listPicker("levels", "Levels", "", S.presets.levels),
+    listPicker("exclude", "Hide titles with", "", []),
+    listPicker("skills", "My skills", "Used for the match %. Send your CV in the chat to fill this.", [], { own: false }),
+  ],
   Places: () => [
     listPicker("home", "Where I live", "Remote, hybrid and on-site jobs here. Closest cities first.", S.cities, { long: true }),
     listPicker("move", "Would move to", "For hybrid or on-site jobs.", ["europe", ...S.countries, ...S.cities], { long: true }),
@@ -125,29 +230,49 @@ const views = {
     name => !S.off.includes(name),
     name => newCompanies.includes(name) ? flipIn(newCompanies, name) : flipIn(S.off, name),
     name => newCompanies.push(name))],
-  Applied: () => {
-    const head = el("p", { textContent: S.total ? `${S.total} applied, newest first.` +
-      (S.total > S.applied.length ? ` The latest ${S.applied.length} are shown.` : "") : "Nothing marked as applied yet." });
-    return [head, ...S.applied.map(([url, date, text]) => {
-      const link = el("a", { textContent: "Open", href: url.startsWith("https://") ? url : "#", target: "_blank", rel: "noopener" });
-      link.onclick = e => { if (tg?.openLink && url.startsWith("https://")) { e.preventDefault(); tg.openLink(url); } };
-      const row = el("article", { className: unapply.has(url) ? "gone" : "" },
-        el("div", {}, el("strong", { textContent: text }), el("br"), date + " · ", link));
-      row.append(el("button", { type: "button", textContent: unapply.has(url) ? "Undo" : "Remove", onclick: e => {
-        unapply.has(url) ? unapply.delete(url) : unapply.add(url);
-        row.className = unapply.has(url) ? "gone" : "";
-        e.target.textContent = unapply.has(url) ? "Undo" : "Remove";
-      } }));
-      return row;
-    })];
+  Alerts: () => {
+    const sort = el("select", { onchange: () => S.sort = sort.value },
+      ...["location", "match", "company", "title"].map(v => el("option", { value: v, textContent: "Sort jobs by " + v })));
+    sort.value = S.sort;
+    const box = el("input", { type: "checkbox", checked: push, onchange: () => push = box.checked });
+    return [
+      el("section", {}, el("h2", { textContent: "New job alerts" }),
+        el("p", { textContent: "Messages GitHub sends about every 2 hours." }),
+        toggle("alerts", "Send me new jobs"), toggle("sound", "With sound")),
+      el("section", {}, el("h2", { textContent: "Order" }), sort),
+      el("section", {}, el("h2", { textContent: "GitHub" }),
+        el("p", { textContent: "Alerts use new settings only after they are saved to GitHub." }),
+        el("label", {}, box, "Save to GitHub when I press Save")),
+    ];
   },
 };
 
-function draw() {
-  document.querySelector("nav").replaceChildren(...TABS.map(t => chip(t, t === tab, () => { tab = t; draw(); })));
-  document.querySelector("main").replaceChildren(...views[tab]());
-  scrollTo(0, 0);
+function settingsView() {
+  return [el("h1", { textContent: "Settings" }), el("p", { textContent: "Change what you like, then press Save." }),
+    el("div", { className: "segments" }, ...SECTIONS.map(n => chip(n, n === section, () => { section = n; draw(); }))),
+    ...views[section]()];
 }
+
+function draw() {
+  document.querySelector("nav").replaceChildren(...TABS.map(([name, icon]) => {
+    const b = chip(name, name === tab, () => { tab = name; draw(); scrollTo(0, 0); });
+    b.prepend(el("b", { textContent: icon }));
+    return b;
+  }));
+  const screens = { Jobs: jobsView, Applied: appliedView, Settings: settingsView };
+  document.querySelector("main").replaceChildren(...screens[tab]());
+  bar();
+}
+
+// the Save bar appears only when there is something to save
+function bar() {
+  const c = changes(false);
+  const dirty = Object.keys(c.add).length + Object.keys(c.del).length > 0 || Object.keys(c).length > 2;
+  document.querySelector("footer").hidden = !dirty;
+  if (tg?.isVersionAtLeast?.("6.2")) dirty ? tg.enableClosingConfirmation() : tg.disableClosingConfirmation();
+}
+document.addEventListener("click", () => setTimeout(bar));
+document.addEventListener("change", () => setTimeout(bar));
 
 // only what you changed is sent, so an older copy of the settings cannot overwrite newer ones
 function changes(search) {
@@ -158,7 +283,8 @@ function changes(search) {
     if (add.length) out.add[key] = add;
     if (del.length) out.del[key] = del;
   }
-  if (S.sort !== before.sort) out.sort = S.sort;
+  for (const key of ["sort", "alerts", "sound"]) if (S[key] !== before[key]) out[key] = S[key];
+  if (apply.size) out.apply = [...apply];
   if (newCompanies.length) out.companies = newCompanies;
   if (unapply.size) out.unapply = [...unapply];
   if (push) out.push = true;
@@ -176,11 +302,11 @@ function send(search) {
 read().catch(() => null).then(state => {
   if (!state) {
     document.querySelector("main").append(el("p", { textContent: "Open this from the 🧩 Open app button in your bot." }));
-    document.querySelector("footer").remove();
+    document.querySelector("nav").remove();
     return;
   }
-  S = state;
-  before = structuredClone(state);
+  S = { jobs: [], found: 0, at: 0, alerts: true, sound: true, ...state };
+  before = structuredClone(S);
   document.getElementById("save").onclick = () => send(false);
   document.getElementById("search").onclick = () => send(true);
   draw();
